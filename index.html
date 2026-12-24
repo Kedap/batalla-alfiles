@@ -8,10 +8,15 @@
 <div class="arena"><div class="bar"><div id="fill"></div><output id="score">0.0</output></div><div id="board" class="board" role="img"></div></div>
 <div class="player"><b>♙</b><strong id="white"></strong><small>BLANCAS</small></div>
 <div id="playerPlan" hidden></div>
+<div id="comparison" hidden></div>
 <div id="reference"></div>
 </section>
 <section class="study">
 <div class="row"><h2>Pizarra táctica</h2><strong id="san"></strong></div>
+<div id="views" role="group" aria-label="Perspectiva de análisis">
+<button>Narrador</button><button>Blancas</button><button>Negras</button><button>Stockfish</button>
+</div>
+<div id="viewTitle"></div>
 <div class="board" id="diagram" role="img"></div>
 <div class="legend"><span>➜ Movimiento</span><span id="targetKey">➜ Objetivo táctico</span><span id="planKey" hidden>➜ Hipótesis</span></div>
 <div id="steps" class="row">

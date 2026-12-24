@@ -45,7 +45,8 @@ with sync_playwright() as p:
         data = route.request.post_data_json
         if "last" not in data:
             san = "d4" if " w " in data["fen"] else "cxd4"
-            route.fulfill(json={"san": san, "texto": "Plan del jugador."})
+            expected = "Nf6" if san == "d4" else "Nxd4"
+            route.fulfill(json={"san": san, "texto": "Plan del jugador.", "linea":[{"san":expected, "texto":"Espero "+expected}]})
             return
         assert data["effort"] == "high"
         assert data["style"] == "Familiar"
@@ -56,6 +57,7 @@ with sync_playwright() as p:
                 "flechas":[{"frase":1,"desde":"c5","hasta":"d4"},{"frase":2,"desde":"d4","hasta":"c5"}],
                 "linea":[{"san":"cxd4","texto":"Paso 1"},{"san":"Nxd4","texto":"Paso 2"}]})
         else:
+            assert {"source":"Blancas · Codex","expected":"Nf6","match":False} in data["memory"]["comparacion"]
             assert data["memory"]["predicted"]["text"] == "Paso 1"
             assert data["memory"]["themes"][0]["theme"] == "Centro"
             route.fulfill(json={"texto":"Como se esperaba.","linea":[
@@ -67,6 +69,9 @@ with sync_playwright() as p:
     page.fill("#resume", "e4 c5 Nf3 d6")
     for role in ["Blancas","Negras","Narrador"]:
         page.select_option(f'[aria-label="Motor {role}"]', "codex")
+    page.select_option('[aria-label="Motor Negras"]', "claude")
+    page.select_option('[aria-label="Motor Narrador"]', "claude")
+    page.fill('[aria-label="Modelo Narrador"]', "claude-opus-5-6")
     page.select_option('[aria-label="Esfuerzo Narrador"]', "high")
     page.select_option('[aria-label="Perfil del narrador"]', "Familiar")
     page.click(".primary")
@@ -95,6 +100,23 @@ with sync_playwright() as p:
     page.wait_for_selector("#idea:has-text('Paso nuevo')")
     assert page.locator("#line .reviewed").count() == 1
     assert "Ya visto" in page.inner_text("#feed")
+    page.click("#pause")
+    assert "Opus 5.6" in page.inner_text("#source")
+    assert "Esperaba Nf6" in page.inner_text("#comparison")
+    assert "✓ cxd4" in page.inner_text("#comparison")
+    live = page.get_attribute("#board","aria-label")
+    for label, expected in [("Blancas · Codex","Nf6"),("Negras · Claude","Nxd4")]:
+        page.locator("#views button",has_text=label).click()
+        page.click("#reply")
+        assert page.inner_text("#idea") == "Espero "+expected
+        assert live == page.get_attribute("#board","aria-label")
+    page.locator("#views button",has_text="Stockfish").click()
+    assert "Stockfish" in page.inner_text("#source")
+    assert page.locator("#line button").count()
+    page.locator("#views button",has_text="Narrador").click()
+    assert page.inner_text("#idea") == "Como se esperaba."
+    assert live == page.get_attribute("#board","aria-label")
+    page.screenshot(path="/tmp/batalla-views.png")
     page.reload()
     page.click("#setup")
     assert page.get_by_label("Perfil del narrador").input_value() == "Familiar"

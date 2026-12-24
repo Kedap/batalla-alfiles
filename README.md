@@ -47,3 +47,9 @@ Con un narrador externo puedes elegir el perfil al configurar la partida o cambi
 El narrador recibe los últimos cuatro comentarios, las variantes presentadas y hasta diez ideas destacadas, incluidas las primeras de la apertura. Una marca ✓ identifica movimientos ya explicados desde la misma posición. Se pueden revisar manualmente aunque se omitan en la reproducción. Esta memoria dura una partida en la pestaña actual y se reinicia al cargar una secuencia de jugadas.
 
 La frase que suena se resalta en amarillo. Las flechas turquesa ilustran las hipótesis del comentarista. Pueden indicar intenciones futuras o diagonales de presión. La explicación pública de cada jugador aparece bajo el tablero principal.
+
+## Cuatro perspectivas
+
+En la pizarra, Narrador sigue la explicación y Stockfish muestra la línea principal desde la posición actual. Las pestañas de blancas y negras conservan el último plan público de cada jugador desde la posición indicada en el encabezado. Cada jugador externo propone la respuesta rival y su continuación en la misma consulta que elige su jugada. Un jugador local conserva la línea de Stockfish que originó su decisión.
+
+El recuadro bajo el tablero compara la jugada real con las previsiones disponibles para esa posición. Una marca ✓ indica coincidencia. El narrador recibe la comparación y puede comentar una sorpresa. Los jugadores no reciben las previsiones del rival. Al retomar una partida desde SAN, los planes se irán llenando a partir de las nuevas jugadas.
