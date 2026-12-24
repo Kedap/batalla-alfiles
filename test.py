@@ -73,8 +73,11 @@ with sync_playwright() as p:
     page.wait_for_selector("#feed article")
     assert "Plan del jugador" in page.inner_text("#playerPlan")
     if audio:
+        page.route("**/voice", lambda route: route.abort(), times=1)
         page.click("#voice")
-        first = page.wait_for_selector(".spoken:text('El centro cambia')")
+        page.wait_for_selector("#voice:text('Reconectando')")
+        page.wait_for_selector(".spoken:text('El centro cambia')")
+        assert page.inner_text("#voice") == "Voz activa"
         assert page.locator(".hypothesis").count() == 1
         path = page.locator(".hypothesis path").get_attribute("transform")
         page.wait_for_selector(".spoken:text('Ataca el peón')")

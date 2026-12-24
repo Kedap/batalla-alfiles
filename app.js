@@ -272,16 +272,22 @@ function stopVoice() {
 }
 
 async function synthesize(part, signal) {
-  try {
-    const res = await fetch('/voice', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: part.textContent }),
-      signal,
-    })
-    if (res.ok) return await res.blob()
-  } catch {
-    // Fall back to a browser voice when the local synthesizer is unavailable.
+  for (const backoff of [0, 700, 1700, 3000]) {
+    if (backoff) await wait(backoff)
+    if (signal.aborted) return
+    try {
+      const res = await fetch('/voice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: part.textContent }),
+        signal,
+      })
+      if (res.ok) return await res.blob()
+      if (res.status < 500) return
+    } catch {
+      if (signal.aborted) return
+    }
+    $('voice').textContent = 'Reconectando voz…'
   }
 }
 
@@ -297,7 +303,10 @@ async function speak(parts) {
     if (parts[i + 1]) next = synthesize(parts[i + 1], signal)
     const ok = await new Promise((resolve) => {
       const start = () => {
-        if (!signal.aborted) highlight(part)
+        if (signal.aborted) return
+        voice = true
+        $('voice').textContent = 'Voz activa'
+        highlight(part)
       }
       const failed = () => resolve(false)
       signal.addEventListener('abort', failed, { once: true })
@@ -320,8 +329,9 @@ async function speak(parts) {
     if (signal.aborted) return
     clearHighlight()
     if (!ok) {
-      voice = false
-      $('voice').textContent = 'Voz no disponible · Reintentar'
+      voice = 'retry'
+      $('voice').textContent = 'Sin audio · Reintentar'
+      job.abort()
       break
     }
   }
@@ -538,7 +548,7 @@ if (Array.from(personality.options).some((o) => o.value === savedStyle)) persona
 personality.onchange = () => localStorage.setItem('narratorStyle', personality.value)
 $('voice').textContent = 'Voz apagada'
 $('voice').onclick = () => {
-  voice = !voice
+  voice = voice !== true
   if (voice) speak(currentParts.length ? currentParts : [document.createTextNode('Voz activada.')])
   else stopVoice()
   $('voice').textContent = voice ? 'Voz activa' : 'Voz apagada'
