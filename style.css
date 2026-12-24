@@ -63,3 +63,10 @@ aside{padding:18px;min-height:max(100%,540px)}
 #line{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
 #line button{font-size:12px;padding:5px 7px}
 #line [aria-pressed=true]{background:#ffd16b;color:#231e14}
+.spoken{background:#ffda84;color:#15151a;border-radius:3px;box-decoration-break:clone}
+#line .reviewed::before{content:'✓ ';color:#6de9cb}
+#line .reviewed[aria-pressed=true]::before{color:inherit}
+#profile select{padding:5px 8px}
+#playerPlan{margin:0 0 12px 36px;padding:10px 14px;border-left:3px solid #73e5c2;background:#191d26;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+#planKey{color:#70f5e3}
+.illustrated .target{display:none}

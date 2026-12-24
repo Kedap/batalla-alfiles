@@ -7,12 +7,13 @@
 <div class="player"><b>♟</b><strong id="black"></strong><small>NEGRAS</small></div>
 <div class="arena"><div class="bar"><div id="fill"></div><output id="score">0.0</output></div><div id="board" class="board" role="img"></div></div>
 <div class="player"><b>♙</b><strong id="white"></strong><small>BLANCAS</small></div>
+<div id="playerPlan" hidden></div>
 <div id="reference"></div>
 </section>
 <section class="study">
 <div class="row"><h2>Pizarra táctica</h2><strong id="san"></strong></div>
 <div class="board" id="diagram" role="img"></div>
-<div class="legend"><span>➜ Movimiento</span><span id="targetKey">➜ Objetivo táctico</span></div>
+<div class="legend"><span>➜ Movimiento</span><span id="targetKey">➜ Objetivo táctico</span><span id="planKey" hidden>➜ Hipótesis</span></div>
 <div id="steps" class="row">
 <button id="before">Antes</button><button id="plan">Intención</button><button id="reply">Respuesta</button>
 </div>
@@ -23,6 +24,7 @@
 <div class="row"><small id="live"></small><small id="number"></small></div>
 <h1>Cabina de análisis</h1>
 <div class="row"><span id="speaker"></span><button id="voice">Voz</button></div>
+<label id="profile" hidden>Perfil de narración <select id="personality"><option>Didáctico</option><option>Familiar</option><option>Emocionante</option><option>Con humor</option><option>Posicional</option><option>Agresivo</option><option>Irónico</option></select></label>
 <div id="feed" aria-live="polite"></div>
 <div class="row"><strong>Movimientos</strong><a id="pgn" download="partida.pgn">↓ PGN</a></div>
 <div id="moves"></div>
@@ -30,7 +32,7 @@
 <div class="row controls"><button id="pause"></button><label>Ritmo <select id="delay"></select></label></div>
 </aside>
 </main>
-<dialog><form><h2>Nueva partida</h2><label>Modalidad <select id="variant"><option value="standard">Clásico</option><option value="three">Tres jaques</option></select></label><div id="roles"></div>
+<dialog><form><h2>Nueva partida</h2><label>Modalidad <select id="variant"><option value="standard">Clásico</option><option value="three">Tres jaques</option></select></label><label id="resumeLabel">Jugadas previas <input id="resume" placeholder="e4 c5" maxlength="2048"></label><div id="roles"></div>
 <p>El modelo vacío usa el predeterminado del CLI. Cada turno puede generar cargos en tus cuentas. La nueva partida reemplaza la actual.</p>
 <div class="row"><button type="button" id="cancel">Cancelar</button><button class="primary">Comenzar</button></div></form></dialog>
 <script type="module" src="/app.js"></script></html>

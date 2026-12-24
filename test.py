@@ -5,6 +5,11 @@ with sync_playwright() as p:
     page = browser.new_page()
     page.on("pageerror", lambda e: print(e))
     page.on("console", lambda m: print(m.text[:150]))
+    page.add_init_script("""
+        window.Audio = class extends Audio {
+            constructor() { super(); window.testAudio = this }
+        }
+    """)
     page.goto("http://127.0.0.1:3030")
     page.select_option("#delay", "1")
     page.locator("article").nth(1).wait_for(timeout=15000)
@@ -34,23 +39,60 @@ with sync_playwright() as p:
     page.click(".primary")
     page.wait_for_selector("article")
     assert "Jaques" in page.inner_text("#checks")
+    from pathlib import Path
+    audio = Path(".voice/es_MX-claude-high.onnx").exists()
     def narrate(route):
         data = route.request.post_data_json
+        if "last" not in data:
+            san = "d4" if " w " in data["fen"] else "cxd4"
+            route.fulfill(json={"san": san, "texto": "Plan del jugador."})
+            return
+        assert data["effort"] == "high"
+        assert data["style"] == "Familiar"
         assert data["history"][-1] == data["last"]
-        route.fulfill(json={"texto": "Veamos dos pasos.", "linea": [
-            {"san": move, "texto": "Paso " + str(i)}
-            for i, move in enumerate(data["pv"][:2], 1)
-        ]})
+        if data["last"] == "d4":
+            assert data["memory"]["recent"] == []
+            route.fulfill(json={"texto": "El centro cambia. Ataca el peón.", "tema":"Centro",
+                "flechas":[{"frase":1,"desde":"c5","hasta":"d4"},{"frase":2,"desde":"d4","hasta":"c5"}],
+                "linea":[{"san":"cxd4","texto":"Paso 1"},{"san":"Nxd4","texto":"Paso 2"}]})
+        else:
+            assert data["memory"]["predicted"]["text"] == "Paso 1"
+            assert data["memory"]["themes"][0]["theme"] == "Centro"
+            route.fulfill(json={"texto":"Como se esperaba.","linea":[
+                {"san":"Nxd4","texto":"Ya explicado"},{"san":"Nf6","texto":"Paso nuevo"}]})
 
     page.route("**/ask", narrate)
     page.click("#setup")
     page.select_option("#variant", "standard")
-    page.select_option('[aria-label="Motor Narrador"]', "codex")
+    page.fill("#resume", "e4 c5 Nf3 d6")
+    for role in ["Blancas","Negras","Narrador"]:
+        page.select_option(f'[aria-label="Motor {role}"]', "codex")
+    page.select_option('[aria-label="Esfuerzo Narrador"]', "high")
+    page.select_option('[aria-label="Perfil del narrador"]', "Familiar")
     page.click(".primary")
-    page.wait_for_selector("#idea:text('Paso 1')", timeout=12000)
+    page.wait_for_selector("#feed article")
+    assert "Plan del jugador" in page.inner_text("#playerPlan")
+    if audio:
+        page.click("#voice")
+        first = page.wait_for_selector(".spoken:text('El centro cambia')")
+        assert page.locator(".hypothesis").count() == 1
+        path = page.locator(".hypothesis path").get_attribute("transform")
+        page.wait_for_selector(".spoken:text('Ataca el peón')")
+        assert path != page.locator(".hypothesis path").get_attribute("transform")
+        page.wait_for_selector("#idea .spoken:text('Paso 1')")
+        page.click("#voice")
+        assert page.locator(".spoken").count() == 0
+    page.wait_for_selector("#idea:has-text('Paso 1')", timeout=12000)
+    assert "Nf3" in page.inner_text("#moves")
     original = page.get_attribute("#pgn", "href")
-    page.wait_for_selector("#idea:text('Paso 2')")
+    page.wait_for_selector("#idea:has-text('Paso 2')")
     assert page.get_attribute("#pgn", "href") == original
     page.wait_for_selector("#status:text('Volvemos')")
     assert page.get_attribute("#diagram", "aria-label") == page.get_attribute("#board", "aria-label")
+    page.wait_for_selector("#idea:has-text('Paso nuevo')")
+    assert page.locator("#line .reviewed").count() == 1
+    assert "Ya visto" in page.inner_text("#feed")
+    page.reload()
+    page.click("#setup")
+    assert page.get_by_label("Perfil del narrador").input_value() == "Familiar"
     browser.close()

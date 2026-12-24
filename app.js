@@ -1,3 +1,4 @@
+import { commentary, arrowsFor } from '/narration.js'
 import { Chess } from '/chess.js'
 import { intention, describe } from '/analysis.js'
 const book = await fetch('/book.json').then((r) => r.json())
@@ -11,13 +12,26 @@ const fields = ['Blancas', 'Negras', 'Narrador'].map((title, i) => {
       ([key, name]) => `<option value="${key}">${i === 2 && key === 'local' ? 'Automático' : name}</option>`,
     )
     .join('')}</select>
- <input aria-label="Modelo ${title}" placeholder="Modelo" maxlength="96" pattern="[A-Za-z0-9_.:/ &#45;]*">
- <select aria-label="Estilo ${title}"><option>Didáctico</option><option>Agresivo</option><option>Posicional</option><option>Irónico</option></select>`
+ <input aria-label="Modelo ${title}" placeholder="Modelo" maxlength="96" pattern="[A-Za-z0-9_.:\\/ \\-]*">
+ <select aria-label="Estilo ${title}"><option>Didáctico</option><option>Agresivo</option><option>Posicional</option><option>Irónico</option></select>
+ <select aria-label="Esfuerzo ${title}"><option value="">Esfuerzo automático</option><option>low</option><option>medium</option><option>high</option><option>xhigh</option></select>`
   $('roles').append(box)
-  const [runner, model, style] = box.querySelectorAll('select,input')
-  runner.onchange = () => (model.disabled = style.disabled = runner.value === 'local')
+  const [runner, model, style, effort] = box.querySelectorAll('select,input')
+  if (i === 2) {
+    style.innerHTML = $('personality').innerHTML
+    style.setAttribute('aria-label', 'Perfil del narrador')
+  }
+  runner.onchange = () => {
+    model.disabled = style.disabled = runner.value === 'local'
+    effort.disabled = !['codex', 'claude'].includes(runner.value)
+  }
   runner.onchange()
-  return () => ({ runner: runner.value, model: model.disabled ? '' : model.value.trim(), style: style.value })
+  return () => ({
+    runner: runner.value,
+    model: model.disabled ? '' : model.value.trim(),
+    style: style.value,
+    effort: effort.disabled ? '' : effort.value,
+  })
 })
 for (const n of [1, 3, 6, 10, 20, 30, 60]) $('delay').add(new Option(n + ' s', n, false, n === 6))
 let variant,
@@ -115,7 +129,7 @@ async function ask(role, data, signal) {
   if (!res.ok) throw Error(names[role.runner] + ' · ' + (await res.text()))
   return res.json()
 }
-function arrow(from, to, color) {
+function arrow(from, to, color, kind = '') {
   const point = (s) => [s.charCodeAt(0) - 96.5, 8.5 - Number(s[1])]
   const [x, y] = point(from),
     [u, v] = point(to)
@@ -123,12 +137,12 @@ function arrow(from, to, color) {
   const length = Math.hypot(v - y, u - x) - 0.12
   $('diagram').insertAdjacentHTML(
     'beforeend',
-    `<svg viewBox="0 0 8 8" aria-hidden="true">
+    `<svg class="${kind}" viewBox="0 0 8 8" aria-hidden="true">
  <path transform="translate(${x} ${y}) rotate(${angle})" fill="${color}" stroke="#202438" stroke-width=".035"
  d="M0 -.09 H${length - 0.38} v-.18 L${length} 0 l-.38 .27 v-.18 H0Z"/></svg>`,
   )
 }
-let lastOpening
+let memory, lastOpening
 function references(m) {
   const key = (fen) => fen.split(' ').slice(0, 4).join(' ')
   const opening = book.openings[key(m.after)]
@@ -156,24 +170,40 @@ function variation(steps) {
     }
     if (variant === 'three' && position.inCheck()) checks[move.color === 'w' ? 0 : 1]++
     const idea = intention(position, move)
-    frames.push({ move, idea, text: step.texto || describe(move) + ' ' + idea.text })
+    frames.push({ move, idea, marks: step.flechas, text: step.texto || describe(move) + ' ' + idea.text })
   }
   return frames
 }
 
-function study(m, idea, comment, frames = [], source = 'Stockfish') {
+function illustrate(marks, sentence) {
+  const diagram = $('diagram')
+  diagram.querySelectorAll('.hypothesis').forEach((el) => el.remove())
+  const arrows = arrowsFor(marks, sentence)
+  $('planKey').hidden = !arrows.length
+  diagram.classList.toggle('illustrated', !!arrows.length)
+  $('targetKey').hidden = !!arrows.length || !diagram.querySelector('.target')
+  for (const { desde, hasta } of arrows) arrow(desde, hasta, '#70f5e3', 'hypothesis')
+}
+
+function study(m, idea, marks, frames = [], source = 'Stockfish') {
   const board = $('diagram')
   const buttons = frames.map(({ move }, i) => {
     const button = document.createElement('button')
     button.textContent = move.before.split(' ')[5] + (move.color === 'w' ? '. ' : '… ') + move.san
+    if (memory.seen(move)) {
+      button.className = 'reviewed'
+      button.title = 'Ya explicado en ' + memory.seen(move).turn
+    }
     button.onclick = () => select(i)
     return button
   })
   $('line').replaceChildren(...buttons)
   $('variation').hidden = !frames.length
-  $('source').textContent = 'Variante de ' + source
+  $('source').textContent =
+    'Variante de ' + source + (buttons.some((b) => b.classList.contains('reviewed')) ? ' · ✓ ya visto' : '')
   let manual = false
   function select(step) {
+    if (currentParts.some((part) => $('idea').contains(part))) stopVoice()
     manual = true
     show(step)
   }
@@ -191,15 +221,15 @@ function study(m, idea, comment, frames = [], source = 'Stockfish') {
     $('san').textContent = frame ? step + 1 + '/' + frames.length + ' · ' + move.san : m?.san || ''
     if (move) arrow(move.from, move.to, '#ffca4c')
     const arrows = before ? [] : (frame?.idea || idea)?.arrows || []
-    $('targetKey').hidden = !arrows.length
-    for (const [from, to] of arrows) arrow(from, to, '#ff725e')
+    for (const [from, to] of arrows) arrow(from, to, '#ff725e', 'target')
+    illustrate(before ? [] : frame ? frame.marks : marks)
     $('idea').textContent = !m
       ? 'Esperando la primera jugada…'
       : before
         ? 'Posición anterior · ' + describe(m)
         : frame
           ? frame.text
-          : (comment ? 'Jugador · ' + comment + ' ' : '') + idea.text
+          : idea.text
   }
   for (const button of $('steps').children)
     button.onclick = () => select(button.id === 'reply' ? 0 : button.id)
@@ -211,19 +241,112 @@ function study(m, idea, comment, frames = [], source = 'Stockfish') {
   }
 }
 
-async function present(text, signal, reading = false) {
-  const start = Date.now()
-  if (voice && text) {
-    const speech = new SpeechSynthesisUtterance(text)
-    speech.lang = 'es-MX'
-    speechSynthesis.speak(speech)
+const audio = new Audio()
+const sentences = new Intl.Segmenter('es', { granularity: 'sentence' })
+let currentParts = []
+let speaking
+
+function clearHighlight() {
+  document.querySelector('.spoken')?.classList.remove('spoken')
+}
+function highlight(part) {
+  clearHighlight()
+  if (!part.isConnected) return
+  part.classList.add('spoken')
+  if (part.boardMove === $('san').textContent) illustrate(part.marks, part.sentence)
+  const feed = $('feed')
+  if (feed.contains(part)) {
+    const rect = part.getBoundingClientRect()
+    const bounds = feed.getBoundingClientRect()
+    if (rect.bottom > bounds.bottom || rect.top < bounds.top) feed.scrollTop += rect.top - bounds.top - 8
   }
-  const duration = reading ? Math.max(2200, text.split(/\s+/).length * 300) : 0
+}
+function stopVoice() {
+  speaking?.abort()
+  speaking = null
+  clearHighlight()
+  window.speechSynthesis?.cancel()
+  audio.pause()
+  URL.revokeObjectURL(audio.src)
+  audio.removeAttribute('src')
+}
+
+async function synthesize(part, signal) {
+  try {
+    const res = await fetch('/voice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: part.textContent }),
+      signal,
+    })
+    if (res.ok) return await res.blob()
+  } catch {
+    // Fall back to a browser voice when the local synthesizer is unavailable.
+  }
+}
+
+async function speak(parts) {
+  stopVoice()
+  const job = new AbortController()
+  speaking = job
+  const { signal } = job
+  let next = synthesize(parts[0], signal)
+  for (const [i, part] of parts.entries()) {
+    const blob = await next
+    if (signal.aborted) return
+    if (parts[i + 1]) next = synthesize(parts[i + 1], signal)
+    const ok = await new Promise((resolve) => {
+      const start = () => {
+        if (!signal.aborted) highlight(part)
+      }
+      const failed = () => resolve(false)
+      signal.addEventListener('abort', failed, { once: true })
+      if (blob) {
+        URL.revokeObjectURL(audio.src)
+        audio.src = URL.createObjectURL(blob)
+        audio.onplaying = start
+        audio.onended = () => resolve(true)
+        audio.onerror = failed
+        audio.play().catch(failed)
+      } else if (window.speechSynthesis) {
+        const speech = new SpeechSynthesisUtterance(part.textContent)
+        speech.lang = 'es-MX'
+        speech.onstart = start
+        speech.onend = () => resolve(true)
+        speech.onerror = failed
+        speechSynthesis.speak(speech)
+      } else failed()
+    })
+    if (signal.aborted) return
+    clearHighlight()
+    if (!ok) {
+      voice = false
+      $('voice').textContent = 'Voz no disponible · Reintentar'
+      break
+    }
+  }
+  speaking = null
+}
+
+async function present(target, signal, reading = false, marks) {
+  const start = Date.now()
+  const text = target?.textContent || ''
+  currentParts = Array.from(sentences.segment(text), ({ segment }, i) => {
+    const span = document.createElement('span')
+    span.textContent = segment
+    span.boardMove = $('san').textContent
+    span.marks = marks
+    span.sentence = i + 1
+    return span
+  })
+  target?.replaceChildren(...currentParts)
+  if (voice && text) speak(currentParts)
+  const delay = reading ? Math.max(1200, text.split(/\s+/).length * 270) : 0
   while (
     !signal.aborted &&
     (paused ||
-      Date.now() - start < Math.max(duration, 1000 * $('delay').value) ||
-      (voice && (speechSynthesis.speaking || speechSynthesis.pending)))
+      speaking ||
+      Date.now() - start < (target === $('idea') ? delay : Math.max(delay, 1000 * $('delay').value)))
   )
     await wait(100)
 }
@@ -247,6 +370,7 @@ async function run(signal) {
     const index = game.turn() === 'w' ? 0 : 1,
       player = roles[index],
       fen = game.fen()
+    currentParts = []
     $('status').textContent = names[player.runner] + ' está pensando…'
     let choice
     try {
@@ -258,6 +382,8 @@ async function run(signal) {
       if (signal.aborted) return
       const m = game.move(choice.san)
       render(m)
+      $('playerPlan').hidden = !choice.texto
+      $('playerPlan').textContent = choice.texto ? names[player.runner] + ' · ' + choice.texto : ''
       $('status').textContent = 'Analizando ' + m.san + '…'
       lines = finished() ? [] : await analyse()
       if (signal.aborted) return
@@ -271,28 +397,33 @@ async function run(signal) {
       const engine = variation((lines[0]?.pv || []).map((san) => ({ san })))
       const end = finished()
       let text = describe(m) + ' ' + idea.text,
+        theme = '',
+        marks,
         warning = '',
         frames = engine,
         directed = false
       if (counts.includes(3)) text += ' ¡Tercer jaque!'
       else if (game.isDraw()) text += ' Tablas.'
       if (roles[2].runner !== 'local' && !end) {
-        study(m, idea, choice.texto, engine)
+        study(m, idea, [], engine)
         $('status').textContent = 'El narrador prepara el análisis…'
         try {
           const result = await ask(
-            roles[2],
+            { ...roles[2], style: $('personality').value },
             {
               fen,
               last: m.san,
               score: $('score').textContent,
               history: game.history(),
+              memory: { ...memory.context(m), player: choice.texto },
               pv: engine.map((f) => f.move.san),
             },
             signal,
           )
           if (signal.aborted) return
           text = result.texto
+          theme = result.tema
+          marks = result.flechas
           if (result.linea.length) {
             frames = variation(result.linea)
             directed = true
@@ -302,14 +433,19 @@ async function run(signal) {
         }
       }
       if (signal.aborted) return
-      const show = study(m, idea, choice.texto, frames, directed ? names[roles[2].runner] : 'Stockfish')
+      const show = study(m, idea, marks, frames, directed ? names[roles[2].runner] : 'Stockfish')
       if (!directed && engine.length && (roles[2].runner === 'local' || warning))
         text += ' Stockfish sugiere ' + engine[0].move.san + '.'
       const item = document.createElement('article'),
         title = document.createElement('strong')
       title.textContent =
         Math.ceil(game.history().length / 2) + (index ? '… ' : '. ') + m.san + '　·　' + names[player.runner]
-      item.append(title, text)
+      const predicted = memory.seen(m)
+      if (predicted) title.textContent += ' · Ya visto en ' + predicted.turn
+      const narration = document.createElement('div')
+      narration.textContent = text
+      item.append(title, narration)
+      memory.record(m, text, theme)
       if (reference) {
         const note = document.createElement('p')
         note.textContent = reference
@@ -331,22 +467,21 @@ async function run(signal) {
         $('live').textContent = 'FINAL'
         $('pause').disabled = true
       }
-      await present(
-        text + (reference.includes('Mundial') ? ' ' + reference.split('\n').at(-1) : ''),
-        signal,
-        roles[2].runner !== 'local',
-      )
+      await present(narration, signal, roles[2].runner !== 'local', marks)
       if (end || signal.aborted) return
       if (directed) {
         for (const [i, frame] of frames.entries()) {
+          if (memory.seen(frame.move)) continue
           if (signal.aborted || !show(i)) break
           $('status').textContent = 'Variante del narrador · ' + (i + 1) + ' de ' + frames.length
-          await present(frame.move.san + '. ' + frame.text, signal, true)
+          await present($('idea'), signal, true, frame.marks)
+          if (signal.aborted) return
+          memory.remember(frame)
         }
-        if (signal.aborted) return
         show('plan')
+        currentParts = []
         $('status').textContent = 'Volvemos a la partida'
-        await present('', signal)
+        await wait(600)
       }
     } catch (e) {
       if (signal.aborted) return
@@ -355,52 +490,86 @@ async function run(signal) {
     }
   }
 }
-function start() {
+function start(position = new Chess()) {
   session?.abort()
   worker?.terminate()
-  window.speechSynthesis?.cancel()
+  stopVoice()
+  currentParts = []
+  memory = commentary()
   session = new AbortController()
   roles = fields.map((read) => read())
-  game = new Chess()
+  game = position
   lastOpening = ''
   variant = $('variant').value
   counts = [0, 0]
   $('checks').hidden = variant !== 'three'
   if (variant === 'three') game.header('Variant', 'Three-check')
+  $('profile').hidden = roles[2].runner === 'local'
+  if (!$('profile').hidden) {
+    personality.value = roles[2].style
+    personality.onchange()
+  }
   worker = new Worker('/fish.js')
   worker.postMessage('setoption name MultiPV value 3')
   for (const [i, id] of ['white', 'black', 'speaker'].entries()) {
-    const { runner, model } = roles[i]
+    const { runner, model, effort } = roles[i]
     const label =
-      i === 2 && runner === 'local' ? 'Comentario automático' : names[runner] + (model ? ' · ' + model : '')
+      i === 2 && runner === 'local'
+        ? 'Comentario automático'
+        : [names[runner], model, effort].filter(Boolean).join(' · ')
     $(id).textContent = label
     if (i < 2) game.header(i ? 'Black' : 'White', label)
   }
+  $('playerPlan').hidden = true
   $('feed').replaceChildren()
   $('reference').textContent = ''
   $('pause').disabled = false
   toggle(false)
-  render()
-  study()
+  const last = game.history({ verbose: true }).at(-1)
+  render(last)
+  if (last) $('reference').textContent = references(last)
+  study(last, last && intention(game, last))
   evaluate({ value: 0 })
   run(session.signal).catch((e) => ($('status').textContent = e.message))
 }
-$('voice').disabled = !window.speechSynthesis
+const personality = $('personality')
+const savedStyle = localStorage.getItem('narratorStyle')
+if (Array.from(personality.options).some((o) => o.value === savedStyle)) personality.value = savedStyle
+personality.onchange = () => localStorage.setItem('narratorStyle', personality.value)
 $('voice').textContent = 'Voz apagada'
 $('voice').onclick = () => {
   voice = !voice
-  speechSynthesis.cancel()
+  if (voice) speak(currentParts.length ? currentParts : [document.createTextNode('Voz activada.')])
+  else stopVoice()
   $('voice').textContent = voice ? 'Voz activa' : 'Voz apagada'
 }
 $('pause').onclick = () => toggle(!paused)
 $('setup').onclick = () => {
   toggle(true)
+  dialog.querySelector('[aria-label="Perfil del narrador"]').value = personality.value
   dialog.showModal()
+}
+$('resume').oninput = () => $('resume').setCustomValidity('')
+$('variant').onchange = () => {
+  $('resumeLabel').hidden = $('resume').disabled = $('variant').value !== 'standard'
 }
 $('cancel').onclick = () => dialog.close()
 document.querySelector('form').onsubmit = (e) => {
   e.preventDefault()
+  const position = new Chess()
+  if ($('variant').value === 'standard') {
+    try {
+      for (const san of $('resume').value.trim().split(/\s+/).filter(Boolean)) {
+        position.move(san, { strict: true })
+        if (position.isGameOver()) throw Error()
+      }
+    } catch {
+      $('resume').setCustomValidity('Usa jugadas legales en SAN, sin números, de una partida en curso.')
+      return $('resume').reportValidity()
+    }
+  }
   dialog.close()
-  start()
+  $('resume').value = ''
+  start(position)
 }
 start()

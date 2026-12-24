@@ -25,3 +25,25 @@ Un narrador externo recibe el historial, la posición y la línea principal de S
 En clásico, las aperturas se identifican por posición con [el catálogo de Lichess](https://github.com/lichess-org/chess-openings) (CC0). Los ejemplos históricos provienen de [PGN Mentor](https://www.pgnmentor.com/files.html), hasta los primeros 40 medios movimientos por partida en los mundiales de 1972, 1985, 1990, 2000, 2013, 2018, 2021, 2023 y 2024. La búsqueda compara piezas, turno, derechos de enroque, captura al paso y jugada. Una coincidencia documenta un ejemplo dentro de esa selección. La fecha de estreno histórico de una jugada puede ser anterior.
 
 Para reconstruir el índice guarda los TSV como a.tsv a e.tsv y los PGN como 1972.pgn, etc., en una carpeta y ejecuta `node build-book.mjs carpeta/`. Prueba la explicación de capturas, ataques y enroque con `npm test`.
+
+## Voz local gratuita
+
+El botón de voz usa [Piper](https://github.com/OHF-Voice/piper1-gpl) con [es_MX-claude-high](https://huggingface.co/rhasspy/piper-voices/tree/main/es/es_MX/claude/high). Para instalarlo en Linux con uv, ejecuta desde la raíz del proyecto
+
+```sh
+uv venv --python 3.11 .voice
+uv pip install --python .voice/bin/python piper-tts==1.9.2
+.voice/bin/python -m piper.download_voices --data-dir .voice es_MX-claude-high
+```
+
+El modelo queda en .voice, fuera de Git. La síntesis se realiza en la computadora. Las llamadas a modelos de juego y narración siguen usando sus cuentas. Si falta Piper, se intenta usar la voz del navegador.
+
+Para retomar una posición clásica, escribe las jugadas previas en SAN inglesa sin números, por ejemplo `e4 c5 Nf3 d6`. Esto reconstruye la posición y el historial de movimientos. Los comentarios anteriores no se recuperan. En Codex y Claude Code puedes elegir el esfuerzo por separado para cada rol.
+
+## Relato y pizarra
+
+Con un narrador externo puedes elegir el perfil al configurar la partida o cambiarlo en la cabina para la próxima intervención. El navegador guarda esa elección. Didáctico conserva el estilo inicial. Familiar explica tecnicismos con palabras cotidianas, Emocionante destaca momentos clave y Con humor admite alguna broma sobre las piezas.
+
+El narrador recibe los últimos cuatro comentarios, las variantes presentadas y hasta diez ideas destacadas, incluidas las primeras de la apertura. Una marca ✓ identifica movimientos ya explicados desde la misma posición. Se pueden revisar manualmente aunque se omitan en la reproducción. Esta memoria dura una partida en la pestaña actual y se reinicia al cargar una secuencia de jugadas.
+
+La frase que suena se resalta en amarillo. Las flechas turquesa ilustran las hipótesis del comentarista. Pueden indicar intenciones futuras o diagonales de presión. La explicación pública de cada jugador aparece bajo el tablero principal.
