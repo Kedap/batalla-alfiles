@@ -1,0 +1,65 @@
+*{box-sizing:border-box}
+body{margin:0;background:#101218;color:#f3f4fa;font:16px system-ui}
+header,.row,.player{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:14px 5%;border-bottom:1px solid #30333f;font-size:20px;letter-spacing:-.6px}
+header span{font-size:31px;vertical-align:middle;color:#68e0bc}
+main{margin:24px auto;width:min(94%,1520px);display:grid;grid-template-columns:minmax(0,1.4fr) minmax(320px,1fr) minmax(335px,1fr);gap:20px}
+.player{height:54px;justify-content:start;padding-left:36px;font-size:18px}
+.player b{font-size:25px}
+small,#status,p,label{color:#a3abbd;font-size:13px}
+small{letter-spacing:1.3px;font-weight:600;font-size:11px}
+.arena{display:flex;gap:12px}
+.bar{width:24px;background:#353947;position:relative;border-radius:6px;overflow:hidden}
+#fill{position:absolute;bottom:0;background:white;width:100%;height:50%;transition:.5s}
+output{position:absolute;bottom:4px;font:bold 10px monospace;text-align:center;width:100%;color:#141620}
+#board{flex:1}
+.board{position:relative;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);border-radius:7px;overflow:hidden;background:#d2e2dc}
+.board div{position:relative;color:#436f69;font:bold 11px system-ui}
+.board .dark{background:#528780;color:#e2f1ed}
+.board .last{box-shadow:inset 0 0 0 100px #f6de5488}
+svg{position:absolute;width:100%;height:100%}
+i,u{position:absolute;font-style:normal;text-decoration:none}
+i{left:3px;top:1px}u{bottom:1px;right:3px}
+.study,aside,dialog{border:1px solid #303542;border-radius:18px;padding:24px;background:#191d26;color:inherit}
+aside{display:flex;flex-direction:column;gap:15px;min-height:0;height:0;min-height:100%}
+h1{font-size:26px;letter-spacing:-1px;margin:0}
+#live,a,#speaker,#feed strong{color:#73e5c2}
+#speaker,a{font-size:14px;font-weight:600;text-decoration:none}
+button,select,input{font:600 14px system-ui;color:inherit;background:#272c38;border:1px solid #393f4e;padding:9px 13px;border-radius:9px;cursor:pointer}
+button:hover{border-color:#73e5c2}
+#feed,#moves{overflow:auto;scrollbar-width:thin;scrollbar-color:#454d61 transparent}
+#feed{flex:1;border-block:1px solid #333946}
+article{padding:15px 0;line-height:1.55;font-size:15px;color:#d4dae6}
+article+article{border-top:1px solid #303542}
+article strong{display:block;margin-bottom:5px}
+article p{margin:6px 0}
+#moves{height:92px;font:15px/2 monospace;white-space:pre;background:#12161e;padding:0 14px;border-radius:8px}
+#pause,.primary{background:#71e2be;color:#0c2822;flex:1;padding:12px}
+dialog{width:min(560px,95%)}
+dialog::backdrop{background:#050811ba}
+fieldset{display:flex;flex-wrap:wrap;gap:6px;border:0;padding:10px 0}
+input{width:130px;flex:1}
+.study{padding:18px;align-self:start}
+.study h2{font-size:20px;margin:0}
+#diagram{margin:16px 0;background:#dee3ef}
+#diagram .dark{background:#7886a6}
+#diagram i,#diagram u{font-size:9px}
+#san{color:#ffd16b}
+#steps{gap:4px}
+#steps button{flex:1;padding:9px 3px;font-size:13px}
+#steps [aria-pressed=true]{background:#ffd16b;color:#231e14}
+button:disabled{opacity:.45;cursor:default}
+#idea{margin-top:15px;line-height:1.5;color:#e0e5ef;font-size:15px;min-height:4.5em;overflow-wrap:anywhere}
+.player strong,#speaker{overflow-wrap:anywhere}
+aside{padding:18px;min-height:max(100%,540px)}
+@media(max-width:1120px){main{grid-template-columns:1.25fr 1fr}aside{grid-column:1/-1;height:530px}}
+@media(max-width:760px){main{display:block;max-width:640px}.study{margin-bottom:16px}aside{height:620px;padding:16px}header{font-size:16px;padding:10px}button{font-size:12px;padding:8px}.player{font-size:15px}}
+.legend{display:flex;gap:14px;font-size:13px;color:#ffca4c;margin:-4px 0 14px}
+#targetKey{color:#ff8979}
+#reference,article p{white-space:pre-line;overflow-wrap:anywhere}
+#reference{padding-left:36px;color:#a3abbd;line-height:1.6;font-size:14px}
+#reference:first-line{color:#73e5c2}
+#variation{margin-top:14px}
+#line{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+#line button{font-size:12px;padding:5px 7px}
+#line [aria-pressed=true]{background:#ffd16b;color:#231e14}
