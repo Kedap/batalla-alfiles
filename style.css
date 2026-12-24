@@ -80,3 +80,7 @@ aside{padding:18px;min-height:max(100%,540px)}
 #comparison div{display:flex;justify-content:space-between;gap:12px}
 #comparison .match{color:#73e5c2}
 #diagram{margin-top:10px}
+#attribution:not(:empty){color:#73e5c2;font-size:13px;margin-top:12px}
+#phrases:not(:empty){display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+#phrases button{font-size:12px;padding:5px 8px}
+#phrases [aria-pressed=true]{border-color:#70f5e3;color:#70f5e3}

@@ -53,3 +53,9 @@ La frase que suena se resalta en amarillo. Las flechas turquesa ilustran las hip
 En la pizarra, Narrador sigue la explicación y Stockfish muestra la línea principal desde la posición actual. Las pestañas de blancas y negras conservan el último plan público de cada jugador desde la posición indicada en el encabezado. Cada jugador externo propone la respuesta rival y su continuación en la misma consulta que elige su jugada. Un jugador local conserva la línea de Stockfish que originó su decisión.
 
 El recuadro bajo el tablero compara la jugada real con las previsiones disponibles para esa posición. Una marca ✓ indica coincidencia. El narrador recibe la comparación y puede comentar una sorpresa. Los jugadores no reciben las previsiones del rival. Al retomar una partida desde SAN, los planes se irán llenando a partir de las nuevas jugadas.
+
+## Criterio del narrador
+
+El narrador puede guardar silencio, resumir lo previsto o desarrollar una continuación propia. Recibe los planes de ambos jugadores, los pronósticos contrastados con la jugada real y la evaluación anterior junto con hasta tres líneas actuales de Stockfish. La duración depende de la novedad, el ritmo configurado y el tiempo real de la locución. Un turno silencioso conserva la jugada y avanza sin audio tras una pausa de hasta tres segundos.
+
+La pizarra identifica qué propuestas coinciden con cada paso del narrador en la misma posición. Una coincidencia no demuestra quién originó la idea. Si se ilustran varias frases, pulsa los botones de casillas para revisar las flechas de cada una.

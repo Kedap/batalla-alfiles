@@ -1,4 +1,4 @@
-import { commentary, arrowsFor } from '/narration.js'
+import { commentary, arrowsFor, counterArrows, perspectives, engineScore } from '/narration.js'
 import { Chess } from '/chess.js'
 import { intention, describe } from '/analysis.js'
 const book = await fetch('/book.json').then((r) => r.json())
@@ -179,6 +179,8 @@ function illustrate(marks, sentence) {
   const diagram = $('diagram')
   diagram.querySelectorAll('.hypothesis').forEach((el) => el.remove())
   const arrows = arrowsFor(marks, sentence)
+  for (const button of $('phrases').children)
+    button.setAttribute('aria-pressed', Number(button.value) === sentence)
   $('planKey').hidden = !arrows.length
   diagram.classList.toggle('illustrated', !!arrows.length)
   $('targetKey').hidden = !!arrows.length || !diagram.querySelector('.target')
@@ -276,7 +278,27 @@ function study(m, idea, marks, frames = [], source = 'Stockfish') {
     if (move) arrow(move.from, move.to, '#ffca4c')
     const arrows = before ? [] : (frame?.idea || idea)?.arrows || []
     for (const [from, to] of arrows) arrow(from, to, '#ff725e', 'target')
-    illustrate(before ? [] : frame ? frame.marks : marks)
+    const annotations = before ? [] : frame ? frame.marks : marks
+    const groups = [
+      ...new Set(
+        arrowsFor(annotations)
+          .map((a) => a.frase)
+          .filter(Number.isInteger),
+      ),
+    ]
+    $('phrases').replaceChildren()
+    if (groups.length > 1)
+      for (const group of groups) {
+        const button = document.createElement('button')
+        button.value = group
+        button.textContent = arrowsFor(annotations, group)
+          .map((a) => a.desde + '→' + a.hasta)
+          .join(' · ')
+        button.onclick = () => illustrate(annotations, group)
+        $('phrases').append(button)
+      }
+    illustrate(annotations, groups.length > 1 ? groups[0] : undefined)
+    $('attribution').textContent = frame?.attribution || ''
     $('idea').textContent = !m
       ? 'Esperando la primera jugada…'
       : before
@@ -392,7 +414,7 @@ async function speak(parts) {
   speaking = null
 }
 
-async function present(target, signal, reading = false, marks) {
+async function present(target, signal, reading = false, marks, focus) {
   const start = Date.now()
   const text = target?.textContent || ''
   currentParts = Array.from(sentences.segment(text), ({ segment }, i) => {
@@ -405,12 +427,13 @@ async function present(target, signal, reading = false, marks) {
   })
   target?.replaceChildren(...currentParts)
   if (voice && text) speak(currentParts)
-  const delay = reading ? Math.max(1200, text.split(/\s+/).length * 270) : 0
+  const delay = reading ? Math.max(1200, text.split(/\s+/).length * 310) : 0
+  const minimum = focus === 'rutina' ? 3000 : focus === 'prevista' ? 5000 : 0
   while (
     !signal.aborted &&
     (paused ||
       speaking ||
-      Date.now() - start < (target === $('idea') ? delay : Math.max(delay, 1000 * $('delay').value)))
+      Date.now() - start < (target === $('idea') ? delay : Math.max(delay, minimum, 1000 * $('delay').value)))
   )
     await wait(100)
 }
@@ -445,6 +468,7 @@ async function run(signal) {
       } else choice = await ask(player, { fen }, signal)
       while (paused && !signal.aborted) await wait(150)
       if (signal.aborted) return
+      const before = engineScore(lines[0], game.turn())
       const m = game.move(choice.san)
       const comparacion = compare(m)
       render(m)
@@ -460,9 +484,15 @@ async function run(signal) {
       const idea = intention(game, m)
       const reference = variant === 'standard' ? references(m) : ''
       $('reference').textContent = reference
-      const engine = variation((lines[0]?.pv || []).map((san) => ({ san })))
+      const engines = lines.map((line, i) => ({
+        name: i === 0 ? 'Stockfish' : 'Stockfish · opción ' + (i + 1),
+        score: engineScore(line, game.turn()),
+        frames: variation(line.pv.map((san) => ({ san }))),
+      }))
+      const engine = engines[0]?.frames || []
       const end = finished()
       views[index + 1] = {
+        name: modelName(index) + (index ? ' (negras)' : ' (blancas)'),
         move: m,
         idea,
         text: choice.texto,
@@ -479,6 +509,7 @@ async function run(signal) {
       views[0] = { move: m, idea, frames: [], text: 'Preparando el comentario…' }
       selectView(selected)
       let text = describe(m) + ' ' + idea.text,
+        focus = '',
         theme = '',
         marks,
         warning = '',
@@ -487,7 +518,8 @@ async function run(signal) {
       if (counts.includes(3)) text += ' ¡Tercer jaque!'
       else if (game.isDraw()) text += ' Tablas.'
       if (roles[2].runner !== 'local' && !end) {
-        $('status').textContent = 'El narrador prepara el análisis…'
+        const insights = perspectives(views.slice(1, 3), engines, game.fen())
+        $('status').textContent = 'El narrador contrasta los planes…'
         try {
           const result = await ask(
             { ...roles[2], style: $('personality').value },
@@ -497,30 +529,36 @@ async function run(signal) {
               score: $('score').textContent,
               history: game.history(),
               memory: {
-                ...memory.context(m),
-                player: choice.texto,
                 comparacion,
-                planes: views.slice(1, 3).map(
-                  (v, i) =>
-                    v && {
-                      color: i ? 'negras' : 'blancas',
-                      tras: v.move.san,
-                      objetivo: v.text,
-                      linea: v.frames.map((f) => f.move.san),
-                    },
-                ),
+                planes: insights.plans,
+                motor: {
+                  antes: before,
+                  despues: engines.map((e) => ({
+                    evaluacion: e.score,
+                    linea: e.frames.map((f) => f.move.san),
+                  })),
+                },
+                ...memory.context(m),
               },
               pv: engine.map((f) => f.move.san),
             },
             signal,
           )
           if (signal.aborted) return
+          focus = result.enfoque || ''
           text = result.texto
           theme = result.tema
           marks = result.flechas
           if (result.linea.length) {
             frames = variation(result.linea)
-            directed = true
+            for (const frame of frames) {
+              const matches = insights.matches(frame.move)
+              frame.attribution = matches.length
+                ? 'Coincide con ' + matches.join(' · ')
+                : 'Propuesta de ' + modelName(2)
+            }
+            marks = counterArrows(marks, frames[0])
+            directed = frames.length > 0
           }
         } catch {
           warning = 'Narrador no disponible · comentario automático'
@@ -529,18 +567,19 @@ async function run(signal) {
       if (signal.aborted) return
       if (!directed && engine.length && (roles[2].runner === 'local' || warning))
         text += ' Stockfish sugiere ' + engine[0].move.san + '.'
-      views[0] = { move: m, idea, marks, frames, text }
+      views[0] = { move: m, idea, marks, frames, text: text || 'Sin comentario en este turno.' }
       if (selected === 0) selectView(0)
       const item = document.createElement('article'),
         title = document.createElement('strong')
       title.textContent =
         Math.ceil(game.history().length / 2) + (index ? '… ' : '. ') + m.san + '　·　' + modelName(index)
+      if (focus) title.textContent += ' · ' + focus
       const predicted = memory.seen(m)
       if (predicted) title.textContent += ' · Ya visto en ' + predicted.turn
       const narration = document.createElement('div')
       narration.textContent = text
       item.append(title, narration)
-      memory.record(m, text, theme)
+      if (text) memory.record(m, text, theme)
       if (reference) {
         const note = document.createElement('p')
         note.textContent = reference
@@ -562,7 +601,11 @@ async function run(signal) {
         $('live').textContent = 'FINAL'
         $('pause').disabled = true
       }
-      await present(narration, signal, roles[2].runner !== 'local', marks)
+      if (focus === 'silencio') {
+        await wait(Math.min(3000, 1000 * $('delay').value))
+        continue
+      }
+      await present(narration, signal, roles[2].runner !== 'local', marks, focus)
       if (end || signal.aborted) return
       if (directed && selected === 0) {
         for (const [i, frame] of frames.entries()) {

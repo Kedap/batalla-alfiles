@@ -51,6 +51,8 @@ with sync_playwright() as p:
         assert data["effort"] == "high"
         assert data["style"] == "Familiar"
         assert data["history"][-1] == data["last"]
+        assert len(data["memory"]["motor"]["despues"]) == 3
+        assert isinstance(data["memory"]["motor"]["antes"], (int, float))
         if data["last"] == "d4":
             assert data["memory"]["recent"] == []
             route.fulfill(json={"texto": "El centro cambia. Ataca el peón.", "tema":"Centro",
@@ -58,6 +60,8 @@ with sync_playwright() as p:
                 "linea":[{"san":"cxd4","texto":"Paso 1"},{"san":"Nxd4","texto":"Paso 2"}]})
         else:
             assert {"source":"Blancas · Codex","expected":"Nf6","match":False} in data["memory"]["comparacion"]
+            assert [p["vigente"] for p in data["memory"]["planes"]] == [False, True]
+            assert data["memory"]["planes"][1]["linea"][0]["idea"] == "Espero Nxd4"
             assert data["memory"]["predicted"]["text"] == "Paso 1"
             assert data["memory"]["themes"][0]["theme"] == "Centro"
             route.fulfill(json={"texto":"Como se esperaba.","linea":[
@@ -77,6 +81,9 @@ with sync_playwright() as p:
     page.click(".primary")
     page.wait_for_selector("#feed article")
     assert "Plan del jugador" in page.inner_text("#playerPlan")
+    assert page.locator("#phrases button").count() == 2
+    page.locator("#phrases button").nth(1).click()
+    assert page.inner_text("#phrases [aria-pressed=true]") == "d4→c5"
     if audio:
         page.route("**/voice", lambda route: route.abort(), times=1)
         page.click("#voice")
@@ -115,9 +122,20 @@ with sync_playwright() as p:
     assert page.locator("#line button").count()
     page.locator("#views button",has_text="Narrador").click()
     assert page.inner_text("#idea") == "Como se esperaba."
+    page.click("#reply")
+    assert "Claude Code (negras)" in page.inner_text("#attribution")
+    page.click("#plan")
     assert live == page.get_attribute("#board","aria-label")
     page.screenshot(path="/tmp/batalla-views.png")
     page.reload()
     page.click("#setup")
     assert page.get_by_label("Perfil del narrador").input_value() == "Familiar"
+    page.unroute("**/ask")
+    page.route("**/ask", lambda r: r.fulfill(json={"enfoque":"silencio","texto":"","linea":[]}))
+    page.select_option('[aria-label="Motor Narrador"]', "claude")
+    page.click(".primary")
+    page.wait_for_selector("article strong:text('silencio')")
+    assert "Sin comentario" in page.inner_text("#idea")
+    page.locator("article").nth(1).wait_for(timeout=5500)
+    assert not page.locator(".spoken").count()
     browser.close()

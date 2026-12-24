@@ -41,3 +41,49 @@ const route = [
 ]
 assert.deepEqual(arrowsFor(route, 1), [route[0]])
 assert.deepEqual(arrowsFor(route, 2), [route[1]])
+
+import { perspectives, engineScore } from './narration.js'
+const followup = position.move('c4')
+const plan = {
+  name: 'Sol',
+  move: first,
+  text: 'Centro',
+  frames: [
+    { move: expected, text: 'Desarrollo' },
+    { move: followup, text: 'Espacio' },
+  ],
+}
+const engine = { name: 'Stockfish', frames: [{ move: followup }] }
+const context = perspectives([plan, null], [engine], expected.after)
+assert.deepEqual(context.plans[0].linea, [{ san: 'c4', idea: 'Espacio' }])
+assert.equal(context.plans[0].vigente, true)
+assert.deepEqual(context.matches(followup), ['Sol', 'Stockfish'])
+const deviation = new Chess(first.after).move('d5')
+assert.equal(perspectives([plan], [], deviation.after).plans[0].vigente, false)
+assert.deepEqual(context.matches(deviation), [])
+assert.equal(engineScore({ value: 75 }, 'b'), -0.75)
+assert.equal(engineScore({ value: -2, mate: true }, 'b'), 'M2')
+
+import { counterArrows } from './narration.js'
+const sicilian = new Chess()
+for (const san of 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Be7 Qf3 Qc7 O-O-O Nbd7 g4 b5 Bxf6 Nxf6 e5'.split(
+  ' ',
+))
+  sicilian.move(san)
+assert(sicilian.attackers('a8', 'w').includes('f3'))
+assert(sicilian.attackers('f6', 'w').includes('e5'))
+const bishop = sicilian.move('Bb7')
+const annotated = counterArrows(
+  [
+    { frase: 1, desde: 'e5', hasta: 'f6' },
+    { frase: 1, desde: 'f3', hasta: 'a8' },
+    { frase: 2, desde: 'c8', hasta: 'b7' },
+  ],
+  { move: bishop, idea: intention(sicilian, bishop) },
+)
+assert.deepEqual(
+  arrowsFor(annotated, 2).map((a) => a.hasta),
+  ['b7', 'f3'],
+)
+sicilian.move('Qg3')
+assert(sicilian.attackers('h1', 'b').includes('b7'))
